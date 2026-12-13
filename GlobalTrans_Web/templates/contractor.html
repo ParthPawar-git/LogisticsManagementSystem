@@ -1,0 +1,197 @@
+{% extends "portal.html" %}
+{% from "_ui.html" import icon, waybill, status_badge %}
+{% macro vehicle_picker(m, mi, uid) %}
+<fieldset class="veh-picker" data-picker data-weight="{{ m.goods_weight|float }}">
+  <legend>Vehicles for this cargo <span class="hint">({{ '%g'|format(m.goods_weight|float) }} kg{{ ', needs more than one vehicle' if mi.needs_split }})</span></legend>
+  <ul class="veh-list">
+    {% for v in mi.vehicles %}
+    <li>
+      <label class="veh-opt"><input type="checkbox" name="veh_id" value="{{ v.veh_id }}" data-cap="{{ v.spare_kg }}"{{ ' checked' if v.veh_id in mi.suggest }}>
+        <span><b>{{ v.veh_id }}</b> {{ v.veh_type|replace('_', ' ')|title }} <small>{{ '%g'|format(v.spare_kg) }} kg free{{ ' of ' ~ ('%g'|format(v.max_capacity_kg|float)) if v.used_kg }}</small></span></label>
+      <span class="veh-load"><input class="input-sm" type="number" step="any" min="0" name="load_{{ v.veh_id }}" data-load aria-label="Load for {{ v.veh_id }} in kg" placeholder="kg"> <small>kg</small></span>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="veh-sum small" data-sum aria-live="polite"></p>
+</fieldset>
+{% endmacro %}
+{% block title %}Job marketplace - GlobalTrans{% endblock %}
+{% block portal_name %}Contractor portal{% endblock %}
+
+{% block nav %}
+  <a href="#market" data-spy="market">{{ icon('list') }}Job marketplace</a>
+  <a href="#jobs" data-spy="jobs">{{ icon('package') }}My active jobs</a>
+  <a href="#bids" data-spy="bids">{{ icon('chart') }}My bids</a>
+  <a href="#fleet" data-spy="fleet">{{ icon('truck') }}My fleet</a>
+{% endblock %}
+
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>{{ hello }}, {{ first_name }}</h1>
+    <p>{% if market %}{{ market|length }} verified job{{ 's are' if market|length != 1 else ' is' }} open for pickup.{% else %}No open jobs right now. New ones appear after verification.{% endif %}</p>
+  </div>
+  <div class="page-actions"><a class="btn btn-quiet" href="#fleet">{{ icon('truck') }} Manage fleet</a></div>
+</header>
+
+<section class="band" aria-label="Contractor summary">
+  <div><div class="k">Open jobs</div><div class="v">{{ market|length }}</div></div>
+  <div><div class="k">My active jobs</div><div class="v">{{ active_jobs|length }}</div></div>
+  <div><div class="k">Vehicles free</div><div class="v">{{ avail_vehicles|length }} <small>of {{ my_fleet|length }}</small></div></div>
+  <div><div class="k">Earned so far</div><div class="v is-good">{{ earned|inr(0) }}</div></div>
+</section>
+
+<section class="section" id="market" aria-labelledby="m-h">
+  <div class="section-head">
+    <div><h2 id="m-h">Job marketplace <span class="count">{{ market|length }}</span></h2>
+    <p>Accept a job at the listed payout, or bid lower to win it. The first bid starts a {{ '%g'|format(bid_minutes) }}-minute countdown and the lowest bid wins.</p></div>
+  </div>
+  {% if not approved %}
+  <p class="wb-note is-danger" style="margin-bottom:16px">Your compliance status is not approved yet, so you can't take jobs or bid. An employee can approve you from the contractor compliance list.</p>
+  {% endif %}
+  {% if market %}
+  <div class="waybills">
+    {% for m in market %}
+      {% set mi = market_info[m.shipm_id] %}
+      {% call waybill(m, 'market') %}
+        {% if mi.summary %}
+        <p class="wb-note is-bid">
+          Bidding is open. Lowest bid <b>{{ mi.summary.lowest|inr }}</b> from {{ mi.summary.count }} contractor{{ 's' if mi.summary.count != 1 }}. Closes in <b class="num" data-countdown="{{ mi.summary.closes_in }}">{{ mi.summary.closes_in }}s</b>.
+          {% if mi.my_bid is not none %}Your bid is {{ mi.my_bid|inr }}: {{ 'you are leading.' if mi.leading else 'you have been outbid.' }}{% endif %}
+        </p>
+        {% endif %}
+        <div class="wb-actions">
+          {% if not approved %}
+            <span class="badge tone-pending">Approval needed</span>
+          {% elif mi.fleet_cap < m.goods_weight|float %}
+            <span class="badge tone-danger">Not enough capacity</span>
+            <span class="small muted">This cargo weighs {{ '%g'|format(m.goods_weight|float) }} kg. Your free vehicles carry {{ '%g'|format(mi.fleet_cap) }} kg together. Free up or add a vehicle to take it.</span>
+          {% else %}
+            {% if not mi.summary %}
+            <form method="post" class="inline-form picker-form">
+              <input type="hidden" name="action" value="accept_job">
+              <input type="hidden" name="shipm_id" value="{{ m.shipm_id }}">
+              {{ vehicle_picker(m, mi, 0) }}
+              <button class="btn btn-ok btn-sm" type="submit">Accept at {{ m.contr_payput|inr }}</button>
+            </form>
+            {% endif %}
+            <details class="reveal bid-box">
+              <summary class="btn btn-quiet btn-sm" style="display:inline-flex">{{ 'Lower your bid' if mi.my_bid is not none else 'Place a bid' }}</summary>
+              <form method="post" class="inline-form picker-form" style="margin-top:10px">
+                <input type="hidden" name="action" value="place_bid">
+                <input type="hidden" name="shipm_id" value="{{ m.shipm_id }}">
+                {{ vehicle_picker(m, mi, 0) }}
+                <label class="sr-only" for="ba-{{ m.shipm_id }}">Your bid in rupees</label>
+                <input class="input-sm" id="ba-{{ m.shipm_id }}" type="number" name="bid_amount" step="0.01" min="{{ mi.low }}" max="{{ mi.high }}" placeholder="Your payout, Rs." required style="flex:0 1 170px">
+                <button class="btn btn-sm" type="submit">Submit bid</button>
+              </form>
+              <p class="small muted" style="margin-top:8px">Bid between {{ mi.low|inr }} and {{ mi.high|inr }}. When the countdown ends, the lowest bid wins and you are paid your bid.</p>
+            </details>
+          {% endif %}
+        </div>
+      {% endcall %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty boxed"><b>No open jobs</b>Verified shipments show up here the moment our team approves them.</div>
+  {% endif %}
+</section>
+
+<section class="section" id="jobs" aria-labelledby="j-h">
+  <div class="section-head">
+    <div><h2 id="j-h">My active jobs <span class="count">{{ active_jobs|length }}</span></h2>
+    <p>Update progress as you go. The customer sees every change.</p></div>
+  </div>
+  {% if active_jobs %}
+  <div class="waybills">
+    {% for j in active_jobs %}
+      {% call waybill(j, 'job') %}
+        {% if j.plan|length > 1 %}
+        <p class="wb-note">Split across {{ j.plan|length }} vehicles: {% for p in j.plan %}<b>{{ p.veh_id }}</b> {{ '%g'|format(p.load_kg) }} kg{{ ', ' if not loop.last }}{% endfor %}.</p>
+        {% endif %}
+        <form method="post" class="inline-form">
+          <input type="hidden" name="action" value="update_status">
+          <input type="hidden" name="shipm_id" value="{{ j.shipm_id }}">
+          <label class="sr-only" for="st-{{ j.shipm_id }}">New status for {{ j.shipm_id }}</label>
+          <select class="input-sm" id="st-{{ j.shipm_id }}" name="shipm_status" style="flex:0 1 170px">
+            <option value="PICKED_UP"{{ ' selected' if norm_status(j.shipm_status) == 'PICKED_UP' }}>Picked up</option>
+            <option value="IN_TRANSIT"{{ ' selected' if norm_status(j.shipm_status) == 'IN_TRANSIT' }}>In transit</option>
+            <option value="DELIVERED">Delivered</option>
+          </select>
+          <label class="sr-only" for="nt-{{ j.shipm_id }}">Note for the customer</label>
+          <input class="input-sm" id="nt-{{ j.shipm_id }}" type="text" name="transit_notes" placeholder="Note for the customer (optional)" style="flex:2 1 220px">
+          <button class="btn btn-sm" type="submit">Update status</button>
+        </form>
+      {% endcall %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty boxed"><b>No active jobs</b>Accept a job from the marketplace to start moving freight.</div>
+  {% endif %}
+</section>
+
+<section class="section" id="bids" aria-labelledby="b-h">
+  <div class="section-head">
+    <div><h2 id="b-h">My bids <span class="count">{{ my_bids|length }}</span></h2>
+    <p>Your latest bids and how they ended. A won bid moves to My active jobs.</p></div>
+  </div>
+  {% if my_bids %}
+  <div class="panel"><div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Shipment</th><th>Route</th><th class="r">My bid</th><th>Result</th></tr></thead>
+      <tbody>
+      {% for b in my_bids %}
+        <tr>
+          <td><a class="id" href="{{ url_for('track_public', shipm_id=b.shipm_id) }}">{{ b.shipm_id }}</a></td>
+          <td class="route-cell">{{ b.job.pickup_loc|city if b.job else '-' }}<i>to</i>{{ b.job.delivery_loc|city if b.job else '-' }}</td>
+          <td class="r">{{ b.amount|inr }}</td>
+          <td><span class="badge tone-{{ {'LEADING':'ok','WON':'ok','OUTBID':'pending','LOST':'neutral','VOID':'neutral'}.get(b.state, 'neutral') }}">{{ {'LEADING':'Leading','OUTBID':'Outbid','WON':'Won','LOST':'Lost','VOID':'Closed, no award'}.get(b.state, b.state|title) }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+  {% else %}
+  <div class="empty boxed"><b>No bids yet</b>Place a bid on a marketplace job to see it here.</div>
+  {% endif %}
+</section>
+
+<section class="section" id="fleet" aria-labelledby="f-h">
+  <div class="section-head">
+    <div><h2 id="f-h">My fleet <span class="count">{{ my_fleet|length }}</span></h2></div>
+  </div>
+  <div class="panel">
+    <div class="panel-body" style="border-bottom:1px solid var(--line)">
+      <form method="post" class="form-grid" style="align-items:end">
+        <input type="hidden" name="action" value="add_vehicle">
+        <div class="field"><label for="veh_type">Vehicle type</label><input id="veh_type" type="text" name="veh_type" list="veh-types" value="Truck" required></div>
+        <div class="field"><label for="cap">Max capacity (kg)</label><input id="cap" type="number" name="max_capacity_kg" min="1" value="2500" required></div>
+        <div class="field"><label for="ag">Allowed goods</label>
+          <select id="ag" name="allowed_goods_type">{% for g in goods_types %}<option value="{{ g }}">{{ g|title }}</option>{% endfor %}</select></div>
+        <div class="field"><button class="btn" type="submit">{{ icon('plus') }} Add vehicle</button></div>
+      </form>
+      <datalist id="veh-types"><option value="Truck"><option value="Mini truck"><option value="Van"></datalist>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Vehicle</th><th>Type</th><th>Capacity</th><th>Free now</th><th>Allowed goods</th><th>Status</th><th>Current job</th></tr></thead>
+        <tbody>
+        {% for v in my_fleet %}
+          <tr>
+            <td class="id">{{ v.veh_id }}</td>
+            <td>{{ v.veh_type|replace('_', ' ')|title }}</td>
+            <td class="num">{{ '%g'|format(v.max_capacity_kg|float) }} kg</td>
+            <td class="num">{{ '%g'|format(v.spare_kg) }} kg</td>
+            <td>{{ v.allowed_goods_type|clean|title }}</td>
+            <td><span class="badge tone-{{ 'ok' if (v.veh_status|string|upper) == 'AVAILABLE' else 'info' }}">{{ 'Partly loaded' if v.jobs_on and v.spare_kg > 0 else v.veh_status|clean|title }}</span></td>
+            <td>{% for sid in v.jobs_on %}<a class="id" href="{{ url_for('track_public', shipm_id=sid) }}">{{ sid }}</a>{{ ', ' if not loop.last }}{% else %}<span class="muted">None</span>{% endfor %}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7"><div class="empty"><b>No vehicles yet</b>Add your first vehicle above to start accepting jobs.</div></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

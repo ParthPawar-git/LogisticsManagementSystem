@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, brand_mark, waybill, status_badge %}
+{% block title %}{{ 'Tracking ' ~ record.shipm_id if record else 'Track a shipment' }} - GlobalTrans{% endblock %}
+
+{% block body %}
+<header class="topbar">
+  <a class="brand" href="{{ url_for('login') }}">
+    {{ brand_mark() }}
+    <span><span class="brand-name">GLOBALTRANS</span></span>
+  </a>
+  <div class="topbar-actions">
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch light or dark theme"><span class="theme-moon">{{ icon('moon') }}</span><span class="theme-sun">{{ icon('sun') }}</span></button>
+    {% if session.get('user_id') %}
+      <a class="btn btn-quiet btn-sm" href="{{ url_for(session.user_role ~ '_dashboard') }}">My portal</a>
+    {% else %}
+      <a class="btn btn-quiet btn-sm" href="{{ url_for('login') }}">Sign in</a>
+    {% endif %}
+  </div>
+</header>
+
+<main class="public-main">
+  <h1>Track a shipment</h1>
+  <p class="muted" style="margin-top:8px">Enter the shipment ID from your booking confirmation.</p>
+
+  <form class="track-form" method="get" role="search">
+    <input type="text" name="shipm_id" value="{{ sid }}" placeholder="SHP-ICTY-00001" aria-label="Shipment ID" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+    <button class="btn" type="submit">{{ icon('search') }} Track</button>
+  </form>
+
+  {% if recent_ids %}
+  <div class="recent">
+    <span>Recent:</span>
+    {% for rid in recent_ids %}<a href="{{ url_for('track_public', shipm_id=rid) }}">{{ rid }}</a>{% endfor %}
+  </div>
+  {% endif %}
+
+  {% if record %}
+    <section class="section" aria-label="Shipment {{ record.shipm_id }}">
+      {{ waybill(record, 'public') }}
+      <div class="panel" style="margin-top:16px; overflow:hidden">
+        <dl class="detail-grid" style="margin:0; border-top:0">
+          <div><dt>Receiver</dt><dd>{{ record.receiv_name|clean }}, {{ record.receiv_contact|clean }}</dd></div>
+          <div><dt>Verification</dt><dd>{{ record.shipm_verification|clean('Not verified yet') }}</dd></div>
+          <div><dt>{{ 'Assigned vehicles' if plan|length > 1 else 'Assigned vehicle' }}</dt><dd>{% if plan %}{% for p in plan %}{{ p.veh_id }}{{ ' (' ~ ('%g'|format(p.load_kg)) ~ ' kg)' if plan|length > 1 }}{{ ', ' if not loop.last }}{% endfor %}{% else %}Not assigned yet{% endif %}</dd></div>
+          <div><dt>Verification notes</dt><dd>{{ record.verification_notes|clean('None') }}</dd></div>
+          <div style="grid-column: 1 / -1"><dt>Latest transit note</dt><dd>{{ record.transit_notes|clean('No updates yet') }}</dd></div>
+        </dl>
+      </div>
+    </section>
+  {% elif not sid %}
+    <div class="empty boxed" style="margin-top:36px">
+      <b>No shipment selected</b>
+      Type an ID above, or pick one of the recent shipments.
+    </div>
+  {% endif %}
+</main>
+{% endblock %}

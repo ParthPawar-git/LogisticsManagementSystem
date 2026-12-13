@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, brand_mark %}
+
+{% block body %}
+<div class="shell">
+  <aside class="rail">
+    <a class="brand" href="{{ url_for(session.user_role ~ '_dashboard') }}" aria-label="GlobalTrans home">
+      {{ brand_mark() }}
+      <span><span class="brand-name">GLOBALTRANS</span><span class="brand-sub">{% block portal_name %}{% endblock %}</span></span>
+    </a>
+
+    <nav class="rail-nav" aria-label="Sections">{% block nav %}{% endblock %}</nav>
+
+    <div class="rail-foot">
+      <div class="who">
+        <span class="avatar" aria-hidden="true">{{ who|initials }}</span>
+        <span class="who-text"><b>{{ who }}</b><span>{{ session.user_id }}</span></span>
+      </div>
+      <a class="rail-link" href="{{ url_for('track_public') }}" title="Track a shipment">{{ icon('map') }}<span class="lbl">Track a shipment</span></a>
+      <button class="rail-link" type="button" data-theme-toggle title="Switch light / dark">
+        <span class="theme-moon">{{ icon('moon') }}</span><span class="theme-sun">{{ icon('sun') }}</span><span class="lbl">Light / dark</span>
+      </button>
+      <a class="rail-link" href="{{ url_for('logout') }}" data-logout title="Sign out">{{ icon('logout') }}<span class="lbl">Sign out</span></a>
+    </div>
+  </aside>
+
+  <main class="main" id="main">
+    <div class="main-inner">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+{% block after_shell %}{% endblock %}
+{% endblock %}

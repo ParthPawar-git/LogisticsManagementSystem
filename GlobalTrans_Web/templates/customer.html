@@ -1,0 +1,218 @@
+{% extends "portal.html" %}
+{% from "_ui.html" import icon, waybill %}
+{% block title %}Your shipments - GlobalTrans{% endblock %}
+{% block portal_name %}Customer portal{% endblock %}
+
+{% block nav %}
+  <a href="#shipments" data-spy="shipments">{{ icon('package') }}Your shipments</a>
+  <a href="#book" data-spy="book">{{ icon('plus') }}Book a shipment</a>
+{% endblock %}
+
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>{{ hello }}, {{ first_name }}</h1>
+    <p>
+      {% if stats.active %}You have {{ stats.active }} shipment{{ 's' if stats.active != 1 }} in progress{% if stats.moving %}, {{ stats.moving }} on the road{% endif %}.
+      {% else %}Nothing is in progress right now.{% endif %}
+    </p>
+  </div>
+  <div class="page-actions">
+    <a class="btn" href="#book">{{ icon('plus') }} Book a shipment</a>
+  </div>
+</header>
+
+<section class="band" aria-label="Account summary">
+  <div><div class="k">In progress</div><div class="v">{{ stats.active }}</div></div>
+  <div><div class="k">On the road</div><div class="v">{{ stats.moving }}</div></div>
+  <div><div class="k">Delivered</div><div class="v">{{ stats.delivered }}</div></div>
+  <div>
+    <div class="k">Credit left</div>
+    <div class="v">{{ stats.left|inr(0) }}</div>
+    <div class="meter{{ ' is-high' if stats.used_pct >= 80 }}" role="img" aria-label="{{ stats.used_pct }} percent of credit limit in use"><i style="width: {{ stats.used_pct }}%"></i></div>
+    <div class="small muted" style="margin-top:6px">of {{ stats.limit|inr(0) }} limit</div>
+  </div>
+</section>
+
+<section class="section" id="shipments" aria-labelledby="ship-h">
+  <div class="section-head">
+    <h2 id="ship-h">Your shipments <span class="count">{{ mine|length }}</span></h2>
+  </div>
+
+  {% if mine %}
+  <div class="toolbar">
+    <div class="chips" role="group" aria-label="Filter shipments" data-filter-group>
+      <button class="chip" type="button" data-filter="all" aria-pressed="true">All <span class="n">{{ mine|length }}</span></button>
+      <button class="chip" type="button" data-filter="active" aria-pressed="false">In progress <span class="n">{{ stats.active }}</span></button>
+      <button class="chip" type="button" data-filter="done" aria-pressed="false">Delivered <span class="n">{{ stats.delivered }}</span></button>
+      <button class="chip" type="button" data-filter="cancelled" aria-pressed="false">Cancelled <span class="n">{{ stats.cancelled }}</span></button>
+    </div>
+    <label class="search">{{ icon('search') }}<span class="sr-only">Search shipments</span><input type="search" placeholder="Search by ID, city or goods" data-search-input></label>
+  </div>
+
+  <div class="waybills" id="ship-list">
+    {% for r in mine %}
+      {% call waybill(r, 'customer') %}
+        {% set bi = bids_info.get(r.shipm_id) %}
+        {% if bi %}
+        <p class="wb-note is-bid">Contractors are bidding on this shipment: {{ bi.count }} bid{{ 's' if bi.count != 1 }} so far. The lowest would cut your price to <b>{{ bi.price_if|inr }}</b>{% if bi.saving %} and save you {{ bi.saving|inr }}{% endif %}. Bidding closes in <b class="num" data-countdown="{{ bi.closes_in }}">{{ bi.closes_in }}s</b>. You will never pay more than {{ r.estim_cost|inr }}.</p>
+        {% endif %}
+        <div class="wb-actions">
+          <a class="btn btn-quiet btn-sm" href="{{ url_for('track_public', shipm_id=r.shipm_id) }}">Open tracker</a>
+          <button class="btn btn-quiet btn-sm" type="button" data-ask="Status of {{ r.shipm_id }}">{{ icon('chat') }} Ask assistant</button>
+          <span class="grow"></span>
+          {% if norm_status(r.shipm_status) not in CLOSED %}
+            <button class="btn btn-danger btn-sm" type="button" data-cancel="{{ r.shipm_id }}" data-fee="{{ (r.estim_cost|float * 0.10)|inr }}">Cancel shipment</button>
+          {% endif %}
+        </div>
+      {% endcall %}
+    {% endfor %}
+  </div>
+  <div class="empty boxed" data-no-match hidden><b>No shipments match</b>Try a different filter or search.</div>
+  {% else %}
+  <div class="empty boxed">
+    <b>No shipments yet</b>
+    Book your first one below and it will show up here with live progress.
+  </div>
+  {% endif %}
+</section>
+
+<section class="section" id="book" aria-labelledby="book-h">
+  <div class="section-head">
+    <div>
+      <h2 id="book-h">Book a shipment</h2>
+      <p>The price updates as you fill in the form.</p>
+    </div>
+  </div>
+
+  <div class="book">
+    <form class="panel" method="post" id="book-form" autocomplete="off">
+      <input type="hidden" name="action" value="book">
+      <div class="panel-body">
+        <fieldset class="fieldset">
+          <legend class="legend">Route</legend>
+          <div class="form-grid route-grid">
+            <div class="field">
+              <label for="pickup_loc">Pickup location</label>
+              <input id="pickup_loc" name="pickup_loc" type="text" list="places" value="Pune, Maharashtra, India" required pattern="[^,]+,[^,]+,[^,]+" title="City, State, Country" data-quote="pickup">
+              <span class="hint">City, State, Country</span>
+            </div>
+            <div class="field">
+              <label for="delivery_loc">Delivery location</label>
+              <input id="delivery_loc" name="delivery_loc" type="text" list="places" value="Mumbai, Maharashtra, India" required pattern="[^,]+,[^,]+,[^,]+" title="City, State, Country" data-quote="delivery">
+              <span class="hint">City, State, Country</span>
+            </div>
+            <div class="field">
+              <label for="pickup_date">Pickup date</label>
+              <input id="pickup_date" name="pickup_date" type="date" min="{{ today_iso }}" value="{{ default_date }}" required>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend class="legend">Cargo</legend>
+          <div class="form-grid">
+            <div class="field">
+              <span class="legend" id="svc-l" style="font-weight:600;font-size:13.5px;font-family:var(--font)">Service</span>
+              <div class="seg" role="radiogroup" aria-labelledby="svc-l">
+                <input type="radio" name="service_type" id="svc-g" value="GENERAL" checked data-quote="service"><label for="svc-g">General<small>Standard</small></label>
+                <input type="radio" name="service_type" id="svc-e" value="EXPRESS" data-quote="service"><label for="svc-e">Express<small>+{{ ((express_rate - 1) * 100)|round|int }}% rate</small></label>
+              </div>
+            </div>
+            <div class="field">
+              <label for="goods_type">Goods type</label>
+              <select id="goods_type" name="goods_type" data-quote="goods">
+                <option value="GENERAL">General</option>
+                {% for g in goods_types if g != 'GENERAL' %}<option value="{{ g }}">{{ g|title }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="goods_weight">Weight (kg)</label>
+              <input id="goods_weight" name="goods_weight" type="number" step="0.1" min="0.1" value="15" inputmode="decimal" required data-quote="weight">
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="fieldset" style="margin-bottom:0">
+          <legend class="legend">Receiver</legend>
+          <div class="form-grid">
+            <div class="field">
+              <label for="receiv_name">Name</label>
+              <input id="receiv_name" name="receiv_name" type="text" value="Rohan Kulkarni" required>
+            </div>
+            <div class="field">
+              <label for="receiv_contact">Contact number</label>
+              <input id="receiv_contact" name="receiv_contact" type="text" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" title="10 digits" value="9876543210" required>
+              <span class="hint">10 digits</span>
+            </div>
+          </div>
+        </fieldset>
+      </div>
+    </form>
+
+    <aside class="panel estimate" id="estimate" aria-live="polite">
+      <div class="estimate-body">
+        <h3>Your estimate</h3>
+        <p class="placeholder" data-est-empty>Fill in both locations and the weight to see the price.</p>
+        <div data-est-result hidden>
+          <div class="total" data-est-total>-</div>
+          <dl>
+            <div><dt>Delivery type</dt><dd data-est-zone>-</dd></div>
+            <div><dt>Cancellation fee</dt><dd data-est-fee>-</dd></div>
+          </dl>
+        </div>
+      </div>
+      <div class="estimate-foot">
+        <button class="btn btn-block" type="submit" form="book-form">Confirm booking</button>
+        <p class="small muted" style="margin-top:10px">You can cancel while a shipment is pending or booked. The final price is confirmed at booking.</p>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<datalist id="places">
+  {% for p in ['Pune, Maharashtra, India', 'Mumbai, Maharashtra, India', 'Nashik, Maharashtra, India', 'Nagpur, Maharashtra, India', 'Bengaluru, Karnataka, India', 'Hyderabad, Telangana, India', 'Chennai, Tamil Nadu, India', 'Kolkata, West Bengal, India', 'New Delhi, Delhi, India', 'Ahmedabad, Gujarat, India', 'Surat, Gujarat, India', 'Jaipur, Rajasthan, India', 'Lucknow, Uttar Pradesh, India', 'Dubai, Dubai, UAE', 'Singapore, Singapore, Singapore', 'London, England, UK'] %}<option value="{{ p }}"></option>{% endfor %}
+</datalist>
+
+<dialog class="modal" id="cancel-dialog" aria-labelledby="cancel-title">
+  <form method="post">
+    <input type="hidden" name="action" value="cancel">
+    <input type="hidden" name="shipm_id" id="cancel-id">
+    <div class="modal-body">
+      <h3 id="cancel-title">Cancel this shipment?</h3>
+      <p>This stops the booking. A cancelled shipment can't be reopened, so you would need to book again.</p>
+      <div class="fee-box"><span>Cancellation fee (10%)</span><b id="cancel-fee">-</b></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-quiet" type="button" data-close>Keep shipment</button>
+      <button class="btn btn-danger-solid" type="submit">Cancel shipment</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+
+{% block after_shell %}
+<button class="chat-launch" id="chat-open" type="button" aria-controls="chat" aria-expanded="false">
+  <svg class="bot" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#7CC0EA"/><path d="M23 15.5a6.5 6.5 0 0 1-9.4 5.8L9 22.5l1.2-3.7A6.5 6.5 0 1 1 23 15.5Z" fill="none" stroke="#0D2130" stroke-width="1.8" stroke-linejoin="round"/></svg>
+  Ask GlobalTrans
+</button>
+
+<section class="chat" id="chat" role="dialog" aria-label="GlobalTrans assistant" aria-modal="false">
+  <header class="chat-head">
+    <svg class="bot" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#7CC0EA"/><path d="M23 15.5a6.5 6.5 0 0 1-9.4 5.8L9 22.5l1.2-3.7A6.5 6.5 0 1 1 23 15.5Z" fill="none" stroke="#0D2130" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    <div class="grow"><b>GlobalTrans assistant</b><span>Answers from your own records</span></div>
+    <button class="icon-btn" type="button" id="chat-reset" title="Start over" aria-label="Start a new conversation">{{ icon('reset') }}</button>
+    <button class="icon-btn" type="button" id="chat-close" title="Close" aria-label="Close assistant">{{ icon('x') }}</button>
+  </header>
+  <div class="chat-log" id="chat-log" aria-live="polite"></div>
+  <div class="chat-chips" id="chat-chips"></div>
+  <form class="chat-form" id="chat-form" autocomplete="off">
+    <input type="text" id="chat-input" maxlength="300" placeholder="Ask about a shipment or a price" aria-label="Your message">
+    <button class="btn" type="submit" aria-label="Send">{{ icon('send') }}</button>
+  </form>
+  <p class="chat-foot">Rule-based assistant. It only sees your own shipments.</p>
+</section>
+<script id="chat-boot" type="application/json">{{ {'name': first_name, 'uid': session.user_id, 'labels': STATUS_LABEL, 'tones': STATUS_TONE, 'chips': ['My shipments', 'Track a shipment', 'Get a price quote', 'Account & credit', 'Services', 'What can you do?']}|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/chat.js') }}" defer></script>{% endblock %}

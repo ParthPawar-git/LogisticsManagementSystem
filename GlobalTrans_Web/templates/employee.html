@@ -1,0 +1,95 @@
+{% extends "portal.html" %}
+{% from "_ui.html" import icon, waybill, compliance_badge %}
+{% block title %}Verification queue - GlobalTrans{% endblock %}
+{% block portal_name %}Employee portal{% endblock %}
+
+{% block nav %}
+  <a href="#queue" data-spy="queue">{{ icon('shield') }}Verification queue</a>
+  <a href="#contractors" data-spy="contractors">{{ icon('users') }}Contractors</a>
+{% endblock %}
+
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>{{ hello }}, {{ first_name }}</h1>
+    <p>{% if stats.pending %}{{ stats.pending }} booking{{ 's are' if stats.pending != 1 else ' is' }} waiting for verification.{% else %}The verification queue is clear.{% endif %}</p>
+  </div>
+</header>
+
+<section class="band" aria-label="Operations summary">
+  <div><div class="k">Awaiting verification</div><div class="v">{{ stats.pending }}</div></div>
+  <div><div class="k">On hold</div><div class="v">{{ stats.flagged }}</div></div>
+  <div><div class="k">Contractors to review</div><div class="v">{{ stats.contr_open }}</div></div>
+  <div><div class="k">All shipments</div><div class="v">{{ stats.total }}</div></div>
+</section>
+
+<section class="section" id="queue" aria-labelledby="q-h">
+  <div class="section-head">
+    <div>
+      <h2 id="q-h">Verification queue <span class="count">{{ pending|length }}</span></h2>
+      <p>Approve a booking to open it to contractors, or put it on hold with a reason.</p>
+    </div>
+  </div>
+  {% if pending %}
+  <div class="waybills">
+    {% for r in pending %}
+      {% call waybill(r, 'ops') %}
+        <div class="wb-actions">
+          <form method="post">
+            <input type="hidden" name="action" value="approve_ship">
+            <input type="hidden" name="shipm_id" value="{{ r.shipm_id }}">
+            <button class="btn btn-ok btn-sm" type="submit">{{ icon('check') }} Approve</button>
+          </form>
+          <details class="reveal" style="flex:1 1 320px">
+            <summary class="btn btn-danger btn-sm" style="display:inline-flex">Put on hold</summary>
+            <form method="post" class="inline-form" style="margin-top:10px">
+              <input type="hidden" name="action" value="flag_ship">
+              <input type="hidden" name="shipm_id" value="{{ r.shipm_id }}">
+              <input class="input-sm" type="text" name="reason" placeholder="Reason, for example: receiver number looks wrong" aria-label="Reason for putting {{ r.shipm_id }} on hold" required>
+              <button class="btn btn-danger-solid btn-sm" type="submit">Flag shipment</button>
+            </form>
+          </details>
+        </div>
+      {% endcall %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty boxed"><b>Queue is clear</b>New bookings appear here as soon as customers place them.</div>
+  {% endif %}
+</section>
+
+<section class="section" id="contractors" aria-labelledby="c-h">
+  <div class="section-head">
+    <div>
+      <h2 id="c-h">Contractor compliance <span class="count">{{ contractors|length }}</span></h2>
+      <p>Only approved contractors should take jobs from the marketplace.</p>
+    </div>
+  </div>
+  <div class="panel"><div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Contact</th><th>Compliance</th><th>Decision</th></tr></thead>
+      <tbody>
+      {% for c in contractors %}
+        <tr>
+          <td class="id">{{ c.contr_id }}</td>
+          <td>{{ c.contr_fname }} {{ c.contr_lname }}</td>
+          <td>{{ c.contr_email }}</td>
+          <td class="num">{{ c.contr_contact }}</td>
+          <td>{{ compliance_badge(c.compliance_status) }}</td>
+          <td>
+            <form method="post" style="display:flex; gap:6px; margin:0">
+              <input type="hidden" name="action" value="verify_contr">
+              <input type="hidden" name="contr_id" value="{{ c.contr_id }}">
+              <button class="btn btn-ok btn-sm" name="status" value="APPROVED" type="submit"{{ ' disabled' if (c.compliance_status|string|upper) == 'APPROVED' }}>Approve</button>
+              <button class="btn btn-danger btn-sm" name="status" value="FLAGGED" type="submit"{{ ' disabled' if (c.compliance_status|string|upper) == 'FLAGGED' }}>Flag</button>
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6"><div class="empty"><b>No contractors yet</b>An admin can register them.</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+</section>
+{% endblock %}

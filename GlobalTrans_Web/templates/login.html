@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, brand_mark, waybill %}
+{% block title %}Sign in - GlobalTrans{% endblock %}
+
+{% block body %}
+{# A real record from the demo data, shown as the hero. #}
+{% set sample = {
+  'shipm_id': 'SHP-ISTT-00002', 'pickup_loc': 'Pune, Maharashtra, India', 'delivery_loc': 'Bengaluru, Karnataka, India',
+  'shipm_status': 'IN_TRANSIT', 'goods_type': 'FRAGILE', 'goods_weight': 10.0, 'service_type': 'EXPRESS',
+  'pickup_date': '25-11-2026', 'delivery_date': None, 'estim_cost': 2923.2, 'receiv_name': 'Karthik Rao'} %}
+{% set cur = (demo|selectattr('role', 'equalto', role)|list|first) or demo[0] %}
+
+<div class="auth">
+  <section class="auth-hero">
+    <a class="brand" href="{{ url_for('login') }}" style="padding:0">
+      {{ brand_mark() }}
+      <span><span class="brand-name">GLOBALTRANS</span><span class="brand-sub" style="color:#A9C0CF">Logistics and fleet portal</span></span>
+    </a>
+    <div>
+      <h1>Know where every shipment is.</h1>
+      <p class="lede">Customers, verification staff and contractors work from the same live board.</p>
+    </div>
+    {{ waybill(sample, 'public', 'hero-ticket') }}
+    <div class="hero-foot">
+      <span>Open on a phone on the same Wi-Fi:</span><code>http://{{ lan_ip }}:5000</code>
+    </div>
+  </section>
+
+  <section class="auth-form">
+    <div class="auth-tools">
+      <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch light or dark theme"><span class="theme-moon">{{ icon('moon') }}</span><span class="theme-sun">{{ icon('sun') }}</span></button>
+    </div>
+    <div class="auth-card">
+      <h2>Sign in</h2>
+      <p class="sub">Pick your portal. Demo credentials fill in automatically.</p>
+      <form method="post" id="login-form">
+        <div class="field">
+          <span class="legend" id="role-label">Portal</span>
+          <div class="seg" role="radiogroup" aria-labelledby="role-label">
+            {% for d in demo %}
+              <input type="radio" name="role" id="role-{{ d.role }}" value="{{ d.role }}" data-user="{{ d.user }}" data-pwd="{{ d.pwd }}"{{ ' checked' if d.role == cur.role }}>
+              <label for="role-{{ d.role }}">{{ d.label }}</label>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="field">
+          <label for="uname">Email</label>
+          <input id="uname" name="username" type="text" inputmode="email" autocomplete="username" required value="{{ request.form.get('username') or cur.user }}">
+        </div>
+        <div class="field">
+          <label for="pwd">Password</label>
+          <input id="pwd" name="password" type="password" autocomplete="current-password" required value="{{ cur.pwd if not request.form.get('password') else request.form.get('password') }}">
+        </div>
+        <button class="btn btn-block" type="submit">Sign in</button>
+      </form>
+      <p style="margin-top:24px" class="small">New here? <a href="{{ url_for('signup') }}">Create an account</a></p>
+      <p style="margin-top:8px" class="small"><a href="{{ url_for('track_public') }}">Track a shipment without signing in</a></p>
+    </div>
+  </section>
+</div>
+{% endblock %}

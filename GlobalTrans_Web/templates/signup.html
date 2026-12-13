@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, brand_mark %}
+{% block title %}Create account - GlobalTrans{% endblock %}
+
+{% macro err(k) %}{% if errors.get(k) %}<span class="hint field-error" id="e-{{ k }}">{{ errors[k] }}</span>{% endif %}{% endmacro %}
+
+{% block body %}
+<div class="auth">
+  <section class="auth-hero">
+    <a class="brand" href="{{ url_for('login') }}" style="padding:0">
+      {{ brand_mark() }}
+      <span><span class="brand-name">GLOBALTRANS</span><span class="brand-sub" style="color:#A9C0CF">Logistics and fleet portal</span></span>
+    </a>
+    <div>
+      <h1>Move cargo, or carry it.</h1>
+      <p class="lede">Customers book and track shipments. Contractors bid for jobs and split heavy loads across their fleet.</p>
+      <ul class="hero-points">
+        <li>Customers get a quote before booking and track every step.</li>
+        <li>Contractors are approved by our team before they can take jobs.</li>
+      </ul>
+    </div>
+    <div class="hero-foot"><span>Employees and admins are added by an administrator.</span></div>
+  </section>
+
+  <section class="auth-form">
+    <div class="auth-tools">
+      <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch light or dark theme"><span class="theme-moon">{{ icon('moon') }}</span><span class="theme-sun">{{ icon('sun') }}</span></button>
+    </div>
+    <div class="auth-card wide">
+      <h2>Create your account</h2>
+      <p class="sub">Already registered? <a href="{{ url_for('login') }}">Sign in</a></p>
+      <form method="post" id="signup-form" novalidate>
+        <div class="field">
+          <span class="legend" id="role-label">I want to</span>
+          <div class="seg" role="radiogroup" aria-labelledby="role-label">
+            <input type="radio" name="role" id="r-customer" value="customer"{{ ' checked' if role != 'contractor' }}>
+            <label for="r-customer">Ship goods<small>Customer</small></label>
+            <input type="radio" name="role" id="r-contractor" value="contractor"{{ ' checked' if role == 'contractor' }}>
+            <label for="r-contractor">Carry goods<small>Contractor</small></label>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field"><label for="fname">First name</label>
+            <input id="fname" name="fname" type="text" autocomplete="given-name" required value="{{ form.get('fname','') }}" aria-describedby="e-fname">{{ err('fname') }}</div>
+          <div class="field"><label for="lname">Last name</label>
+            <input id="lname" name="lname" type="text" autocomplete="family-name" required value="{{ form.get('lname','') }}" aria-describedby="e-lname">{{ err('lname') }}</div>
+          <div class="field span-2"><label for="email">Email</label>
+            <input id="email" name="email" type="email" autocomplete="email" required value="{{ form.get('email','') }}" aria-describedby="e-email">
+            <span class="hint">This is your username for signing in.</span>{{ err('email') }}</div>
+          <div class="field span-2"><label for="contact">Phone number</label>
+            <input id="contact" name="contact" type="text" inputmode="tel" autocomplete="tel" required placeholder="10-digit mobile number" value="{{ form.get('contact','') }}" aria-describedby="e-contact">{{ err('contact') }}</div>
+          <div class="field span-2"><label for="address" id="addr-label">Address</label>
+            <input id="address" name="address" type="text" autocomplete="street-address" required placeholder="Street, city, state" value="{{ form.get('address','') }}" aria-describedby="e-address">{{ err('address') }}</div>
+          <div class="field"><label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="new-password" required minlength="6" aria-describedby="e-password">
+            <span class="hint">At least 6 characters.</span>{{ err('password') }}</div>
+          <div class="field"><label for="password2">Confirm password</label>
+            <input id="password2" name="password2" type="password" autocomplete="new-password" required aria-describedby="e-password2">{{ err('password2') }}</div>
+        </div>
+
+        <fieldset class="signup-fleet" id="fleet-box"{{ ' hidden' if role != 'contractor' }}>
+          <legend>First vehicle <span class="hint">optional, you can add more later</span></legend>
+          <div class="form-grid">
+            <div class="field"><label for="veh_type">Vehicle type</label>
+              <input id="veh_type" name="veh_type" type="text" placeholder="e.g. Truck" value="{{ form.get('veh_type','') }}"></div>
+            <div class="field"><label for="veh_capacity">Capacity (kg)</label>
+              <input id="veh_capacity" name="veh_capacity" type="number" min="1" step="any" value="{{ form.get('veh_capacity','') }}" aria-describedby="e-veh_capacity">{{ err('veh_capacity') }}</div>
+            <div class="field span-2"><label for="veh_goods">Goods it can carry</label>
+              <select id="veh_goods" name="veh_goods">
+                {% for g in goods_types %}<option value="{{ g }}"{{ ' selected' if form.get('veh_goods') == g }}>{{ g.title() }}</option>{% endfor %}
+              </select></div>
+          </div>
+        </fieldset>
+        <p class="hint" id="contr-note" {{ 'hidden' if role != 'contractor' }}>New contractors are approved by our team before they can accept or bid on jobs.</p>
+
+        <div class="field">
+          <label class="check"><input type="checkbox" name="terms" value="1"{{ ' checked' if form.get('terms') }} aria-describedby="e-terms">
+            <span>I agree to be contacted about my shipments and jobs.</span></label>{{ err('terms') }}
+        </div>
+        <button class="btn btn-block" type="submit">Create account</button>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,101 @@
+{% extends "portal.html" %}
+{% from "_ui.html" import icon, status_badge %}
+{% block title %}Control room - GlobalTrans{% endblock %}
+{% block portal_name %}Admin control portal{% endblock %}
+
+{% block nav %}
+  <a href="#overview" data-spy="overview">{{ icon('chart') }}Overview</a>
+  <a href="#ledger" data-spy="ledger">{{ icon('list') }}Shipment ledger</a>
+  <a href="#register" data-spy="register">{{ icon('user-plus') }}Register a user</a>
+{% endblock %}
+
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>{{ hello }}, {{ first_name }}</h1>
+    <p>{{ total }} shipment{{ 's' if total != 1 }} on the books across all customers.</p>
+  </div>
+  <div class="page-actions"><a class="btn btn-quiet" href="#register">{{ icon('user-plus') }} Register a user</a></div>
+</header>
+
+<section id="overview" aria-label="Money summary">
+  <div class="band">
+    <div><div class="k">Total shipments</div><div class="v">{{ total }}</div></div>
+    <div><div class="k">Customer billing</div><div class="v">{{ rev|inr(0) }}</div></div>
+    <div><div class="k">Contractor payouts</div><div class="v">{{ pay|inr(0) }}</div></div>
+    <div><div class="k">Company commission</div><div class="v is-good">{{ comm|inr(0) }}</div></div>
+  </div>
+
+  {% if breakdown %}
+  <div class="panel panel-body" style="margin-top:16px">
+    <h3 style="margin-bottom:14px">Shipments by status</h3>
+    <div class="dist" role="img" aria-label="Shipments by status">
+      {% for b in breakdown %}<i class="st-{{ b.key|lower|replace('[','')|replace(']','') }}" style="flex: {{ b.count }} 1 0" title="{{ b.key|status_label }}: {{ b.count }}"></i>{% endfor %}
+    </div>
+    <div class="legend-row">
+      {% for b in breakdown %}<span><i class="st-{{ b.key|lower|replace('[','')|replace(']','') }}"></i>{{ b.key|status_label }} <b>{{ b.count }}</b></span>{% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</section>
+
+<section class="section" id="ledger" aria-labelledby="l-h">
+  <div class="section-head"><h2 id="l-h">Shipment ledger <span class="count">{{ total }}</span></h2></div>
+  <div class="toolbar">
+    <label class="search">{{ icon('search') }}<span class="sr-only">Search the ledger</span><input type="search" placeholder="Search the ledger" data-table-search="#ledger-table"></label>
+    <div class="field" style="min-width:200px">
+      <label class="sr-only" for="status-filter">Filter by status</label>
+      <select id="status-filter" data-table-status="#ledger-table">
+        <option value="">All statuses</option>
+        {% for b in breakdown %}<option value="{{ b.key }}">{{ b.key|status_label }}</option>{% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="panel"><div class="table-wrap">
+    <table class="table" id="ledger-table">
+      <thead><tr><th>ID</th><th>Customer</th><th>Contractor</th><th>Vehicle</th><th>Route</th><th>Service</th><th class="r">Billing</th><th class="r">Payout</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for s in all_ships %}
+        <tr data-status="{{ norm_status(s.shipm_status) }}">
+          <td><a class="id" href="{{ url_for('track_public', shipm_id=s.shipm_id) }}">{{ s.shipm_id }}</a></td>
+          <td class="id">{{ s.cust_id }}</td>
+          <td>{% if s.contr_id|clean('') %}<span class="id">{{ s.contr_id }}</span>{% else %}<span class="muted">Unassigned</span>{% endif %}</td>
+          <td>{{ s.veh_id|clean('-') }}</td>
+          <td class="route-cell">{{ s.pickup_loc|city }}<i>to</i>{{ s.delivery_loc|city }}</td>
+          <td>{{ s.service_type|clean|title }}</td>
+          <td class="r">{{ s.estim_cost|inr }}</td>
+          <td class="r">{{ s.contr_payput|inr }}</td>
+          <td>{{ status_badge(s.shipm_status) }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="9"><div class="empty"><b>No shipments yet</b>Bookings from customers will appear here.</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="empty" data-table-empty hidden><b>No shipments match</b>Try a different search or status.</div></div>
+</section>
+
+<section class="section" id="register" aria-labelledby="r-h">
+  <div class="section-head"><div><h2 id="r-h">Register a user</h2><p>Creates the login and the matching customer, employee or contractor record.</p></div></div>
+  <form class="panel" method="post" autocomplete="off">
+    <div class="panel-body">
+      <div class="form-grid">
+        <div class="field">
+          <label for="role">Role</label>
+          <select id="role" name="role"><option value="customer">Customer</option><option value="employee">Employee</option><option value="contractor">Contractor</option></select>
+        </div>
+        <div class="field"><label for="fname">First name</label><input id="fname" type="text" name="fname" required></div>
+        <div class="field"><label for="lname">Last name</label><input id="lname" type="text" name="lname" required></div>
+        <div class="field"><label for="uname">Email (used to sign in)</label><input id="uname" type="email" name="username" required></div>
+        <div class="field"><label for="password">Starting password</label><input id="password" type="text" name="password" required></div>
+        <div class="field"><label for="contact">Contact number</label><input id="contact" type="text" name="contact" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" title="10 digits" required><span class="hint">10 digits</span></div>
+        <div class="field span-2"><label for="address">Address</label><input id="address" type="text" name="address" required></div>
+      </div>
+    </div>
+    <div class="panel-head" style="border-top:1px solid var(--line); border-bottom:0; justify-content:flex-end">
+      <button class="btn" type="submit">{{ icon('user-plus') }} Create account</button>
+    </div>
+  </form>
+</section>
+{% endblock %}
